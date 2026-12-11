@@ -5,7 +5,7 @@ import { NameSuggestModal } from './name-suggest-modal';
 const SUMMONER_DATA_URL = `${DATA_DRAGON_CDN}/data/en_US/summoner.json`;
 const SPELL_IMAGE_URL = `${DATA_DRAGON_CDN}/img/spell`;
 
-interface SummonerSpell {
+export interface SummonerSpell {
 	id: string;
 	name: string;
 	image: string;
@@ -39,7 +39,7 @@ export async function openSummonerPicker(app: App, editor: Editor): Promise<void
 	}
 }
 
-async function loadSummonerSpells(): Promise<SummonerSpell[]> {
+export async function loadSummonerSpells(): Promise<SummonerSpell[]> {
 	if (cachedSummonerSpells) {
 		return cachedSummonerSpells;
 	}

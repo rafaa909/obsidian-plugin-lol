@@ -10,6 +10,8 @@ export class NameSuggestModal<T extends NamedSuggestion> extends SuggestModal<T>
 		private readonly suggestions: T[],
 		placeholder: string,
 		private readonly onChoose: (suggestion: T) => void,
+		private readonly getIcon?: (suggestion: T) => string,
+		private readonly getAliases?: (suggestion: T) => readonly string[],
 	) {
 		super(app);
 		this.setPlaceholder(placeholder);
@@ -18,11 +20,19 @@ export class NameSuggestModal<T extends NamedSuggestion> extends SuggestModal<T>
 	getSuggestions(query: string): T[] {
 		const normalizedQuery = query.trim().toLocaleLowerCase();
 		return this.suggestions.filter((suggestion) =>
-			suggestion.name.toLocaleLowerCase().includes(normalizedQuery),
+			suggestion.name.toLocaleLowerCase().includes(normalizedQuery) ||
+			this.getAliases?.(suggestion).some((alias) => alias.toLocaleLowerCase().includes(normalizedQuery)),
 		);
 	}
 
 	renderSuggestion(suggestion: T, element: HTMLElement): void {
+		const src = this.getIcon?.(suggestion);
+		if (src) {
+			const row = element.createDiv({ cls: 'lol-asset-suggestion' });
+			row.createEl('img', { attr: { src, alt: '', loading: 'lazy' } });
+			row.createSpan({ text: suggestion.name });
+			return;
+		}
 		element.setText(suggestion.name);
 	}
 

@@ -3,14 +3,33 @@ import { DATA_DRAGON_CDN } from './data-dragon';
 import { NameSuggestModal } from './name-suggest-modal';
 
 const CHAMPION_DATA_URL = `${DATA_DRAGON_CDN}/data/en_US/champion.json`;
-const CHAMPION_IMAGE_URL = `${DATA_DRAGON_CDN}/img/champion`;
 
 export interface Champion {
 	id: string;
 	name: string;
+	key: string;
 }
 
 let cachedChampions: Champion[] | undefined;
+export const CHAMPION_IMAGE_URL = `${DATA_DRAGON_CDN}/img/champion`;
+export const CHAMPION_SPLASH_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash';
+export const CHAMPION_LOADING_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading';
+
+export function getChampionIconUrl(champion: Champion): string {
+	return `${CHAMPION_IMAGE_URL}/${champion.id}.png`;
+}
+
+export function getChampionSplashUrl(champion: Champion, skin = 0): string {
+	return `${CHAMPION_SPLASH_URL}/${champion.id}_${skin}.jpg`;
+}
+
+export function getChampionLoadingUrl(champion: Champion, skin = 0): string {
+	return `${CHAMPION_LOADING_URL}/${champion.id}_${skin}.jpg`;
+}
+
+export function getChampionEmojiUrl(champion: Champion): string {
+	return getChampionIconUrl(champion);
+}
 
 export async function openChampionPicker(app: App, editor: Editor): Promise<void> {
 	try {
@@ -21,7 +40,7 @@ export async function openChampionPicker(app: App, editor: Editor): Promise<void
 			'Busca un campeón...',
 			(champion) =>
 				editor.replaceSelection(
-					`![${champion.name}](${CHAMPION_IMAGE_URL}/${champion.id}.png)`,
+					`![${champion.name}](${getChampionIconUrl(champion)})`,
 				),
 		).open();
 	} catch (error) {
@@ -67,6 +86,8 @@ function isChampion(value: unknown): value is Champion {
 		'id' in value &&
 		typeof value.id === 'string' &&
 		'name' in value &&
-		typeof value.name === 'string'
+		typeof value.name === 'string' &&
+		'key' in value &&
+		typeof value.key === 'string'
 	);
 }

@@ -1,6 +1,4 @@
 import {
-	App,
-	Editor,
 	MarkdownPostProcessorContext,
 	MarkdownRenderChild,
 	MarkdownView,
@@ -8,13 +6,11 @@ import {
 	Notice,
 	Plugin,
 } from 'obsidian';
-import { loadRuneStyles, type RuneStyle } from './rune-data';
-import { readRunePageSelection, RuneGridModal } from './rune-grid-modal';
-
-interface RunePageEditTarget {
-	element: HTMLElement;
-	onSave: (output: string) => void;
-}
+import { loadRuneStyles } from './rune-data';
+import { readRunePageSelection, RuneGridEditor } from './rune-grid-modal';
+import { addLeagueMenu } from './league-menu';
+import { preserveScroll, replaceWidgetBlock } from './widget-block';
+import { newRunePageBlock } from './rune-widget';
 
 interface RunePageSourceRange {
 	start: number;
@@ -24,56 +20,36 @@ interface RunePageSourceRange {
 
 const RUNE_PAGE_OPEN_TAG = '<div class="lol-rune-page-output">';
 
-export async function openRunePicker(
-	app: App,
-	editor: Editor,
-	editTarget?: RunePageEditTarget,
-): Promise<void> {
-	let styles: RuneStyle[];
-	try {
-		styles = await loadRuneStyles();
-	} catch (error) {
-		console.error('No se pudo cargar el configurador de runas.', error);
-		new Notice('No se pudo cargar el configurador de runas. Comprueba tu conexión a internet.');
-		return;
-	}
-
-	try {
-		const selection = editTarget
-			? readRunePageSelection(editTarget.element, styles)
-			: undefined;
-		new RuneGridModal(app, editor, styles, selection, editTarget?.onSave).open();
-	} catch (error) {
-		console.error('No se pudo abrir la página de runas para editarla.', error);
-		new Notice('No se pudo leer la página de runas que quieres editar.');
-	}
-}
-
 export function registerRunePageEditing(plugin: Plugin): void {
+	const standalonePage = '.lol-rune-page-output:not(.lol-build-rune-page, .lol-rune-widget)';
 	plugin.registerMarkdownPostProcessor((element, context) => {
 		const pages = [
-			...(element.matches('.lol-rune-page-output') ? [element] : []),
-			...Array.from(element.querySelectorAll<HTMLElement>('.lol-rune-page-output')),
+			...(element.matches(standalonePage) ? [element] : []),
+			...Array.from(element.querySelectorAll<HTMLElement>(standalonePage)),
 		];
 		for (const page of pages) {
-			context.addChild(new RunePageContextMenu(plugin, context, page));
+			if (!page.querySelector(':scope > .lol-rune-inline-toolbar')) {
+				context.addChild(new RunePageWidget(plugin, context, page));
+			}
 		}
 	});
 }
 
-class RunePageContextMenu extends MarkdownRenderChild {
+class RunePageWidget extends MarkdownRenderChild {
+	private editButton!: HTMLButtonElement;
+	private form!: HTMLElement;
+	private toolbar!: HTMLElement;
+	private active = false;
 	private readonly handleContextMenu = (event: MouseEvent): void => {
 		event.preventDefault();
-		new Menu()
-			.addItem((item) =>
-				item
-					.setTitle('Editar página de runas')
-					.setIcon('pencil')
-					.onClick(() => {
-						void this.editPage();
-					}),
-			)
-			.showAtMouseEvent(event);
+		event.stopPropagation();
+		const menu = new Menu();
+		addLeagueMenu(menu, this.plugin.app, [{
+			title: 'Editar página de runas',
+			icon: 'pencil',
+			run: () => void this.editPage(),
+		}]);
+		menu.showAtMouseEvent(event);
 	};
 
 	constructor(
@@ -85,42 +61,71 @@ class RunePageContextMenu extends MarkdownRenderChild {
 	}
 
 	onload(): void {
-		this.containerEl.addEventListener('contextmenu', this.handleContextMenu);
+		this.active = true;
+		this.toolbar = this.containerEl.createDiv({ cls: 'lol-rune-inline-toolbar' });
+		this.editButton = this.toolbar.createEl('button', { text: 'Editar', attr: { type: 'button', 'aria-label': 'Editar página de runas' } });
+		this.form = this.containerEl.createDiv({ cls: 'lol-rune-inline-editor' });
+		this.form.hidden = true;
+		this.registerDomEvent(this.editButton, 'click', () => void this.editPage());
+		this.registerDomEvent(this.containerEl, 'contextmenu', this.handleContextMenu);
 	}
 
 	onunload(): void {
-		this.containerEl.removeEventListener('contextmenu', this.handleContextMenu);
+		this.active = false;
+		this.containerEl.removeClass('is-editing');
+		this.toolbar?.remove();
+		this.form?.remove();
 	}
 
 	private async editPage(): Promise<void> {
+		if (!this.form.hidden || this.editButton.disabled) {
+			return;
+		}
 		const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-		if (!view?.file || view.file.path !== this.context.sourcePath) {
+		const file = view?.file;
+		if (!view || !file || file.path !== this.context.sourcePath) {
 			new Notice('Abre la nota que contiene esta página de runas para editarla.');
 			return;
 		}
 
-		await openRunePicker(this.plugin.app, view.editor, {
-			element: this.containerEl,
-			onSave: (output) => this.replacePage(view.editor, output),
-		});
+		this.editButton.disabled = true;
+		try {
+			const section = this.context.getSectionInfo(this.containerEl);
+			const [styles, source] = await Promise.all([
+				loadRuneStyles(),
+				view.getMode() === 'source' ? view.editor.getValue() : this.plugin.app.vault.cachedRead(file),
+			]);
+			if (!this.active || view.file !== file) {
+				return;
+			}
+			const lineStart = section?.lineStart ?? 0;
+			const approximateOffset = source.split('\n').slice(0, lineStart).join('\n').length + (lineStart ? 1 : 0);
+			const page = findRunePageSourceRange(source, section?.text ?? '', lineStart, section?.lineEnd ?? 0, approximateOffset);
+			const previous = source.slice(page.start, page.end);
+			const selection = readRunePageSelection(this.containerEl, styles);
+			const grid = new RuneGridEditor(this.form, styles, selection, async (output) => {
+				if (view.file !== file) {
+					throw new Error('La nota activa ha cambiado.');
+				}
+				const restoreScroll = preserveScroll(this.containerEl);
+				await replaceWidgetBlock(view, previous, newRunePageBlock(output).trim(), page.line);
+				restoreScroll(() => view.file === file);
+			}, () => this.closeEditor(), true);
+			grid.renderGrid();
+			this.form.hidden = false;
+			this.containerEl.addClass('is-editing');
+		} catch (error) {
+			console.error('No se pudo abrir la página de runas para editarla.', error);
+			new Notice('No se pudo abrir el editor de esta página de runas.');
+		} finally {
+			this.editButton.disabled = false;
+		}
 	}
 
-	private replacePage(editor: Editor, output: string): void {
-		const section = this.context.getSectionInfo(this.containerEl);
-		if (!section) {
-			throw new Error('No se pudo localizar la página de runas en la nota.');
-		}
-
-		const source = editor.getValue();
-		const approximateOffset = editor.posToOffset({ line: section.lineStart, ch: 0 });
-		const page = findRunePageSourceRange(
-			source,
-			section.text,
-			section.lineStart,
-			section.lineEnd,
-			approximateOffset,
-		);
-		editor.replaceRange(output, editor.offsetToPos(page.start), editor.offsetToPos(page.end));
+	private closeEditor(): void {
+		this.form.empty();
+		this.form.hidden = true;
+		this.containerEl.removeClass('is-editing');
 	}
 }
 

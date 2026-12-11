@@ -21,11 +21,15 @@ const CHAMPION_SPELL_IMAGE_URL = `${DATA_DRAGON_CDN}/img/spell`;
 const ABILITY_KEYS = ['Q', 'W', 'E', 'R'];
 const cachedAbilities = new Map<string, ChampionAbility[]>();
 
-export async function openChampionAbilityPicker(app: App, editor: Editor): Promise<void> {
+export async function openChampionAbilityPicker(
+	app: App,
+	editor: Editor,
+	asEmoji = false,
+): Promise<void> {
 	try {
 		const champions = await loadChampions();
 		new NameSuggestModal(app, champions, 'Busca un campeón...', (champion) => {
-			void openAbilityPicker(app, editor, champion);
+			void openAbilityPicker(app, editor, champion, asEmoji);
 		}).open();
 	} catch (error) {
 		console.error('No se pudo cargar la lista de campeones.', error);
@@ -37,6 +41,7 @@ async function openAbilityPicker(
 	app: App,
 	editor: Editor,
 	champion: Champion,
+	asEmoji: boolean,
 ): Promise<void> {
 	try {
 		const abilities = await loadChampionAbilities(champion.id);
@@ -45,8 +50,11 @@ async function openAbilityPicker(
 			abilities,
 			`Busca una habilidad de ${champion.name}...`,
 			(ability) => {
+				const name = `${champion.name} - ${ability.name}`;
 				editor.replaceSelection(
-					`![${champion.name} - ${ability.name}](${ability.imageUrl})`,
+					asEmoji
+						? `<img src="${ability.imageUrl}" class="lol-inline-emoji" alt="${name.replace(/"/g, '&quot;')}">`
+						: `![${name}](${ability.imageUrl})`,
 				);
 			},
 		).open();

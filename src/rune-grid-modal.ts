@@ -1,4 +1,4 @@
-import { App, Editor, Modal, Notice } from 'obsidian';
+import { Notice } from 'obsidian';
 import { loadRuneIconDataUrl, RUNE_IMAGE_CDN, type Rune, type RuneStyle } from './rune-data';
 
 interface RuneSelection {
@@ -89,29 +89,24 @@ const STAT_SHARD_ROWS: StatShardRow[] = [
 	},
 ];
 
-export class RuneGridModal extends Modal {
-	private readonly editor: Editor;
-	private readonly styles: RuneStyle[];
+export class RuneGridEditor {
 	private primaryStyle: RuneStyle;
 	private secondaryStyle: RuneStyle;
 	private keystoneRune: Rune;
 	private primaryMinorRunes: [Rune, Rune, Rune];
 	private secondaryRunes: [RuneSelection, RuneSelection];
 	private selectedShards: [StatShard, StatShard, StatShard];
-	private readonly onSave?: (output: string) => void;
+	private saving = false;
 
 	constructor(
-		app: App,
-		editor: Editor,
-		styles: RuneStyle[],
-		selection?: RunePageSelection,
-		onSave?: (output: string) => void,
+		private readonly contentEl: HTMLElement,
+		private readonly styles: RuneStyle[],
+		selection: RunePageSelection | undefined,
+		private readonly onSave: (output: string) => void | Promise<void>,
+		private readonly close: () => void,
+		private readonly editing: boolean,
+		private readonly renderCompact?: (markup: string) => void,
 	) {
-		super(app);
-		this.editor = editor;
-		this.styles = styles;
-		this.onSave = onSave;
-
 		const primaryStyle = selection?.primaryStyle ?? styles[0];
 		if (!primaryStyle) {
 			throw new Error('No hay ramas de runas disponibles.');
@@ -142,17 +137,15 @@ export class RuneGridModal extends Modal {
 		];
 	}
 
-	onOpen(): void {
-		this.modalEl.classList.add('lol-rune-modal');
-		this.titleEl.setText(this.onSave ? 'Editar página de runas' : 'Crear página de runas');
-		this.renderGrid();
-	}
-
-	private renderGrid(): void {
+	renderGrid(): void {
+		if (this.renderCompact) {
+			this.renderCompact(this.getMarkup());
+			return;
+		}
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.createEl('p', {
-			text: this.onSave
+			text: this.editing
 				? 'Edita las runas de esta página.'
 				: 'Selecciona los iconos para configurar tu página de runas.',
 			cls: 'lol-rune-help',
@@ -249,17 +242,21 @@ export class RuneGridModal extends Modal {
 
 		const actions = contentEl.createDiv({ cls: 'lol-rune-actions' });
 		const insertButton = actions.createEl('button', {
-			text: this.onSave ? 'Guardar cambios' : 'Insertar página',
+			text: this.editing ? 'Guardar cambios' : 'Insertar página',
 			cls: 'mod-cta',
 			attr: { type: 'button' },
 		});
-		insertButton.addEventListener('click', () => this.insertRunePage());
+		insertButton.addEventListener('click', () => void this.save());
 
 		const cancelButton = actions.createEl('button', {
 			text: 'Cancelar',
 			attr: { type: 'button' },
 		});
-		cancelButton.addEventListener('click', () => this.close());
+		cancelButton.addEventListener('click', () => {
+			if (!this.saving) {
+				this.close();
+			}
+		});
 	}
 
 	private renderStylePicker(
@@ -448,7 +445,50 @@ export class RuneGridModal extends Modal {
 		this.renderGrid();
 	}
 
-	private insertRunePage(): void {
+	chooseRune(column: number, row: number, index: number): void {
+		if (this.saving) {
+			return;
+		}
+		if (column === 1 && row >= 3) {
+			const shard = STAT_SHARD_ROWS[row - 3]?.options[index];
+			if (shard) {
+				this.setShard(row - 3, shard.id);
+			}
+			return;
+		}
+		const style = column === 0 ? this.primaryStyle : this.secondaryStyle;
+		const rune = style.slots[column === 0 ? row : row + 1]?.runes[index];
+		if (!rune) {
+			return;
+		}
+		if (column === 1) {
+			this.setSecondaryRune(row + 1, rune);
+			return;
+		}
+		if (row === 0) {
+			this.keystoneRune = rune;
+		} else {
+			this.setPrimaryMinorRune(row - 1, rune);
+		}
+		this.renderGrid();
+	}
+
+	chooseBranch(branch: 'primary' | 'secondary', style: RuneStyle): void {
+		if (this.saving) {
+			return;
+		}
+		if (branch === 'primary' && style.id !== this.primaryStyle.id) {
+			this.setPrimaryStyle(style);
+		} else if (branch === 'secondary' && style.id !== this.secondaryStyle.id && style.id !== this.primaryStyle.id) {
+			this.setSecondaryStyle(style);
+		}
+	}
+
+	get branchIds(): readonly [number, number] {
+		return [this.primaryStyle.id, this.secondaryStyle.id];
+	}
+
+	getMarkup(): string {
 		const primaryRows = [
 			renderPageRow(
 				getRuneSlot(this.primaryStyle, 0),
@@ -483,7 +523,7 @@ export class RuneGridModal extends Modal {
 			return renderPageRow(row.options, selectedShard.id, 'shard');
 		}).join('');
 
-		const output = [
+		return [
 			'<div class="lol-rune-page-output">',
 			'<div class="lol-rune-page-title">Runas</div>',
 			'<div class="lol-rune-page-layout">',
@@ -497,31 +537,39 @@ export class RuneGridModal extends Modal {
 			'</div>',
 			'</div>',
 		].join('\n');
+	}
 
+	async save(): Promise<void> {
+		if (this.saving) {
+			return;
+		}
+		this.saving = true;
+		const controls = Array.from(this.contentEl.querySelectorAll(':is(button, select, input):not(:disabled)'));
+		for (const control of controls) {
+			control.setAttribute('disabled', '');
+		}
 		try {
-			if (this.onSave) {
-				this.onSave(output);
-			} else {
-				this.editor.replaceSelection(`\n\n${output}\n\n`);
-			}
+			await this.onSave(this.getMarkup());
 			this.close();
 		} catch (error) {
 			console.error('No se pudo guardar la página de runas.', error);
 			new Notice('No se pudo guardar la página de runas.');
+		} finally {
+			this.saving = false;
+			for (const control of controls) {
+				control.removeAttribute('disabled');
+			}
 		}
 	}
 }
 
 export function readRunePageSelection(
-	element: HTMLElement,
+	element: Element,
 	styles: RuneStyle[],
 ): RunePageSelection {
 	const layout = element.querySelector('.lol-rune-page-layout');
 	const columns = layout
-		? Array.from(layout.children).filter(
-				(child): child is HTMLElement =>
-					child.instanceOf(HTMLElement) && child.classList.contains('lol-rune-page-column'),
-			)
+		? Array.from(layout.querySelectorAll<HTMLElement>(':scope > .lol-rune-page-column'))
 		: [];
 	const primaryColumn = columns[0];
 	const secondaryColumn = columns[1];
@@ -601,10 +649,7 @@ export function readRunePageSelection(
 }
 
 function getPageRows(column: HTMLElement): HTMLElement[] {
-	return Array.from(column.children).filter(
-		(child): child is HTMLElement =>
-			child.instanceOf(HTMLElement) && child.classList.contains('lol-rune-page-row'),
-	);
+	return Array.from(column.querySelectorAll<HTMLElement>(':scope > .lol-rune-page-row'));
 }
 
 function getPageRow(rows: HTMLElement[], index: number): HTMLElement {
