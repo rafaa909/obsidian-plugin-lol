@@ -455,6 +455,14 @@ If your plugin does not need CSS, delete this file.
 	max-width: none;
 }
 
+.theme-light img[src^="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default/icon-position-button-"][src$=".png"] {
+	filter: brightness(0) opacity(0.8);
+}
+
+.theme-dark img[src^="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-parties/global/default/icon-position-button-"][src$=".png"] {
+	filter: brightness(0) invert(1) opacity(0.9);
+}
+
 .lol-rank-image {
 	object-fit: contain;
 }

@@ -1,7 +1,5 @@
 import { requestUrl } from 'obsidian';
-import { DATA_DRAGON_CDN } from './data-dragon';
-
-const RUNE_DATA_URL = `${DATA_DRAGON_CDN}/data/es_ES/runesReforged.json`;
+import { getLatestDataDragonCdn } from './data-dragon';
 
 export const RUNE_IMAGE_CDN = 'https://ddragon.leagueoflegends.com/cdn/img';
 
@@ -24,17 +22,19 @@ export interface RuneStyle {
 	slots: RuneSlot[];
 }
 
-let cachedRuneStyles: RuneStyle[] | undefined;
+let cachedRuneStyles: Promise<RuneStyle[]> | undefined;
 
-export async function loadRuneStyles(): Promise<RuneStyle[]> {
-	if (cachedRuneStyles) {
-		return cachedRuneStyles;
-	}
+export function loadRuneStyles(): Promise<RuneStyle[]> {
+	return cachedRuneStyles ??= fetchRuneStyles().catch((error: unknown) => {
+		cachedRuneStyles = undefined;
+		throw error;
+	});
+}
 
-	const response = await requestUrl({ url: RUNE_DATA_URL, throw: true });
-	const payload: unknown = await response.json;
-	cachedRuneStyles = parseRuneStyles(payload);
-	return cachedRuneStyles;
+async function fetchRuneStyles(): Promise<RuneStyle[]> {
+	const cdn = await getLatestDataDragonCdn();
+	const response = await requestUrl({ url: `${cdn}/data/es_ES/runesReforged.json`, throw: true });
+	return parseRuneStyles(await response.json);
 }
 
 export function loadRuneIconDataUrl(icon: string): Promise<string> {

@@ -1,5 +1,5 @@
 import { App, Editor, Notice, requestUrl } from 'obsidian';
-import { DATA_DRAGON_ORIGIN } from './data-dragon';
+import { getLatestDataDragonCdn } from './data-dragon';
 import { NameSuggestModal } from './name-suggest-modal';
 
 const SUMMONERS_RIFT_MAP_ID = '11';
@@ -35,7 +35,6 @@ const ITEM_LANGUAGES: ItemLanguage[] = [
 ];
 
 const cachedItems: Partial<Record<ItemLanguageCode, Promise<GameItem[]>>> = {};
-let itemVersion: Promise<string> | undefined;
 
 export function openItemPicker(app: App, editor: Editor): void {
 	new NameSuggestModal(app, ITEM_LANGUAGES, 'Elige el idioma...', (language) => {
@@ -69,24 +68,10 @@ export function loadItems(language: ItemLanguageCode = 'es_ES'): Promise<GameIte
 }
 
 async function fetchItems(language: ItemLanguageCode): Promise<GameItem[]> {
-	itemVersion ??= fetchItemVersion().catch((error: unknown) => {
-		itemVersion = undefined;
-		throw error;
-	});
-	const cdn = `${DATA_DRAGON_ORIGIN}/cdn/${await itemVersion}`;
+	const cdn = await getLatestDataDragonCdn();
 	const dataUrl = `${cdn}/data/${language}/item.json`;
 	const response = await requestUrl({ url: dataUrl, throw: true });
 	return parseItems(await response.json, cdn);
-}
-
-async function fetchItemVersion(): Promise<string> {
-	const response = await requestUrl({ url: `${DATA_DRAGON_ORIGIN}/api/versions.json`, throw: true });
-	const versions: unknown = await response.json;
-	const latest: unknown = Array.isArray(versions) ? versions[0] : undefined;
-	if (typeof latest !== 'string' || !/^\d+\.\d+\.\d+$/.test(latest)) {
-		throw new Error('No se pudo determinar la versión actual de Data Dragon.');
-	}
-	return latest;
 }
 
 function parseItems(payload: unknown, cdn: string): GameItem[] {
