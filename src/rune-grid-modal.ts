@@ -26,7 +26,7 @@ interface StatShardRow {
 	options: StatShard[];
 }
 
-const STAT_SHARD_ROWS: StatShardRow[] = [
+export const STAT_SHARD_ROWS: StatShardRow[] = [
 	{
 		name: 'Ofensiva',
 		options: [

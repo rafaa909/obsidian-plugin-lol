@@ -3,7 +3,7 @@ import { decodeBuildWidgetData, type BuildWidgetData } from './build-widget-data
 import { BuildWidgetEditor } from './build-widget-editor';
 import { renderBuildWidgetElement } from './build-widget-view';
 import { addLeagueMenu } from './league-menu';
-import { holdBuildSavePosition, preserveScroll, replaceWidgetBlock } from './widget-block';
+import { preserveScroll, replaceWidgetBlock } from './widget-block';
 
 const language = 'lol-build';
 const fence = String.fromCharCode(96).repeat(3);
@@ -100,6 +100,9 @@ class BuildWidgetRenderChild extends MarkdownRenderChild {
 	}
 
 	private renderDisplay(draft?: BuildWidgetData): void {
+		if (this.data.id) {
+			this.containerEl.dataset.lolBuildId = this.data.id;
+		}
 		renderBuildWidgetElement(this.display, draft ?? this.data, this.plugin.app, {
 			editing: !!draft,
 			edit: () => this.editWidget(),
@@ -154,18 +157,86 @@ class BuildWidgetRenderChild extends MarkdownRenderChild {
 		const sectionInfo = this.context.getSectionInfo(this.containerEl);
 		const updated = { ...structuredClone(data), id: data.id ?? crypto.randomUUID() };
 		const file = view.file;
-		const finishScroll = holdBuildSavePosition(this.containerEl, () => view.file === file);
+		const next = renderBuildWidget(updated);
 		try {
-			await replaceWidgetBlock(view, markup, renderBuildWidget(updated), sectionInfo?.lineStart, true);
+			await replaceWidgetBlock(view, markup, next, sectionInfo?.lineStart, true);
 			this.encoded = encodeURIComponent(JSON.stringify(updated));
 			this.legacy = false;
 			Object.assign(this.data, updated);
-			finishScroll(true);
+			centerSavedBuild(view, this.containerEl, updated.id, markup !== next, sectionInfo?.lineStart, () =>
+				view.file === file && this.plugin.app.workspace.getActiveViewOfType(MarkdownView) === view);
 			return true;
 		} catch {
-			finishScroll(false);
 			new Notice('No se pudo guardar el build. Comprueba que el bloque sigue en la nota.');
 			return false;
 		}
 	}
+}
+
+function centerSavedBuild(
+	view: MarkdownView, previous: HTMLElement, id: string, changed: boolean, line: number | undefined, isSameView: () => boolean,
+): void {
+	const pane = view.contentEl;
+	const window = pane.ownerDocument.defaultView;
+	if (!window) {
+		return;
+	}
+	let finished = false;
+	let pendingFrame = false;
+	let revealedSource = false;
+	let timeout = 0;
+	const stop = () => {
+		finished = true;
+		observer.disconnect();
+		window.clearTimeout(timeout);
+	};
+	const find = (allowPrevious: boolean) => Array.from(pane.querySelectorAll<HTMLElement>('.lol-build-widget[data-lol-build-id]'))
+		.find((widget) => widget.dataset.lolBuildId === id && (allowPrevious || widget !== previous));
+	const tryCenter = (allowPrevious = false): boolean => {
+		if (finished || !isSameView()) {
+			stop();
+			return true;
+		}
+		const widget = find(allowPrevious);
+		if (!widget || widget.querySelector('.lol-build-inline-editor:not(:empty)')) {
+			return false;
+		}
+		const scroller = widget.closest<HTMLElement>('.cm-scroller, .markdown-preview-view');
+		if (!scroller) {
+			return false;
+		}
+		const bounds = widget.getBoundingClientRect();
+		const viewportTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+		const top = scroller.scrollTop + bounds.top - viewportTop + (bounds.height - scroller.clientHeight) / 2;
+		stop();
+		scroller.scrollTo({ top, behavior: 'instant' });
+		return true;
+	};
+	const schedule = () => {
+		if (finished || pendingFrame) {
+			return;
+		}
+		pendingFrame = true;
+		window.requestAnimationFrame(() => { window.requestAnimationFrame(() => {
+			pendingFrame = false;
+			tryCenter(!changed);
+		}); });
+	};
+	const fallback = () => {
+		if (tryCenter(true)) {
+			return;
+		}
+		if (!revealedSource && line !== undefined && view.getMode() === 'source') {
+			revealedSource = true;
+			const start = { line, ch: 0 };
+			view.editor.scrollIntoView({ from: start, to: start }, true);
+			timeout = window.setTimeout(fallback, 400);
+		} else {
+			stop();
+		}
+	};
+	const observer = new window.MutationObserver(schedule);
+	observer.observe(pane, { childList: true, subtree: true });
+	timeout = window.setTimeout(fallback, 400);
+	schedule();
 }

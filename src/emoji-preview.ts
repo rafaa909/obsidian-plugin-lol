@@ -2,8 +2,11 @@ import { Prec, type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { editorLivePreviewField, type Plugin } from 'obsidian';
 import { safeImageUrl } from './build-widget-data';
+import { isRankOrPositionIcon } from './rank-position-icons';
+import { cropRankImage, isRankImage } from './rank-image-preview';
 
 const emojiTag = /<img src="([^"\r\n]+)" class="(lol-inline-emoji|lol-champion-emoji)" alt="([^"\r\n]*)"\s*\/?>/g;
+const rankMarkdown = /!\[([^\]\r\n]*)\]\((https:\/\/raw\.communitydragon\.org\/[^\s)]+)\)/g;
 const fenceLine = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const fencedByDocument = new WeakMap<Text, Array<{ from: number; to: number }>>();
 
@@ -27,6 +30,7 @@ class EmojiIcon extends WidgetType {
 		image.alt = this.label;
 		image.title = this.label;
 		image.draggable = false;
+		cropRankImage(image, this.src);
 		return image;
 	}
 }
@@ -74,26 +78,33 @@ function renderEmojis(view: EditorView): DecorationSet {
 		for (let number = Math.max(lastLine + 1, doc.lineAt(from).number); number <= end; number++) {
 			lastLine = number;
 			const line = doc.line(number);
-			const matches = [...line.text.matchAll(emojiTag)];
+			const matches = [
+				...line.text.matchAll(emojiTag),
+				...Array.from(line.text.matchAll(rankMarkdown), (match) => ({
+					markup: match[0], src: match[2] ?? '', className: 'lol-rank-image', label: match[1] ?? '', index: match.index ?? 0,
+				})).filter(({ src }) => isRankImage(src)),
+			];
 			if (!matches.length || fences(doc).some((range) => line.from >= range.from && line.from <= range.to)) {
 				continue;
 			}
 			const inlineCode = [...line.text.matchAll(/(`+)(?!`)(.+?)\1(?!`)/g)];
 			for (const match of matches) {
-				const [markup, rawSrc, className, rawLabel] = match;
+				const [markup, rawSrc, className, rawLabel] = 'markup' in match
+					? [match.markup, match.src, match.className, match.label]
+					: match;
 				const index = match.index ?? 0;
-				const src = safeImageUrl(rawSrc ?? '');
+				const src = rawSrc && isRankOrPositionIcon(rawSrc) ? rawSrc : safeImageUrl(rawSrc ?? '');
 				if (!src || !className || inlineCode.some((span) => index >= (span.index ?? 0) && index < (span.index ?? 0) + span[0].length)) {
 					continue;
 				}
 				const label = (rawLabel ?? '').replace(/&quot;/g, '"').replace(/&lt;/g, '<')
 					.replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 				const icon = Decoration.replace({ widget: new EmojiIcon(src, className, label) });
-				decorations.push(icon.range(line.from + index, line.from + index + markup.length));
+				decorations.push(icon.range(line.from + index, line.from + index + (markup?.length ?? 0)));
 			}
 		}
 	}
-	return Decoration.set(decorations);
+	return Decoration.set(decorations, true);
 }
 
 const emojiPreview = ViewPlugin.fromClass(class {

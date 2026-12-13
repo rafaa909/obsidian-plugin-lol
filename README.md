@@ -58,21 +58,25 @@ En el editor, haz clic derecho, abre **League of Legends** y selecciona **Insert
 
 ## Comandos slash y widgets de build
 
+Usa `/banner` o **League of Legends → Insertar banner de campeón** para elegir un campeón y un aspecto. Haz doble clic sobre el banner en la nota para mover o ampliar la imagen y pulsa **Guardar**.
+
+Usa `/elo plata` o `/position jungla` para insertar un icono como imagen, y `/emoji elo plata` o `/emoji position jungla` para insertarlo en línea. El menú **League of Legends** del editor también permite insertar ambos tipos de imagen. Los emblemas y los iconos de posición se cargan desde CommunityDragon al mostrarse.
+
 En **Vista previa en vivo**, los emojis insertados con `/emoji` y `/ability-emoji` se muestran como iconos en línea mientras escribes.
 
 El icono **Insertar Widget** de la barra izquierda abre una ventana con todos los widgets disponibles. Selecciona uno para insertarlo en la nota activa en modo edición.
 
 En los widgets independientes de runas, orden de habilidades y tier list, pulsa **Editar** para cambiar el título. Si guardas el campo **Título** vacío, el encabezado desaparece.
 
-Para insertar una página de runas interactiva, selecciona **Insertar Widget → Página de runas** o escribe `/runes`. En **Vista previa en vivo** o **Modo lectura**, pulsa **Editar** y elige las ramas pulsando los iconos encima de cada columna. Selecciona las runas en la misma cuadrícula y pulsa **Guardar** para actualizar la nota.
+Para insertar una página de runas interactiva, selecciona **Insertar Widget → Página de runas**. En **Vista previa en vivo** o **Modo lectura**, pulsa **Editar** y elige las ramas pulsando los iconos encima de cada columna. Selecciona las runas en la misma cuadrícula y pulsa **Guardar** para actualizar la nota.
 
-Escribe `/` en el editor para abrir las sugerencias del plugin. Puedes usar `/champion`, `/full`, `/splash`, `/emoji`, `/ability`, `/ability-emoji`, `/item`, `/rune`, `/spell`, `/runes` y `/build`. Añade texto después del comando para buscar por nombre. `/emoji` busca campeones, habilidades (con `/ability-emoji`), objetos, runas y hechizos y los inserta como imágenes pequeñas en línea. Puedes limitar la búsqueda con categorías, por ejemplo `/emoji rune electrocuto`, `/emoji item espada`, `/emoji spell flash` o `/emoji champion ahri`.
+Escribe `/` en el editor para abrir las sugerencias del plugin. Puedes usar `/champion`, `/full`, `/splash`, `/emoji`, `/ability`, `/ability-emoji`, `/item`, `/rune` y `/spell`. Añade texto después del comando para buscar por nombre. `/emoji` busca campeones, habilidades (con `/ability-emoji`), objetos, runas y hechizos y los inserta como imágenes pequeñas en línea. Puedes limitar la búsqueda con categorías, por ejemplo `/emoji rune electrocuto`, `/emoji item espada`, `/emoji spell flash` o `/emoji champion ahri`.
 
 Los comandos de campeón insertan iconos cuadrados, splash arts o emojis visuales.
 
 ### Página de build
 
-Escribe `/build` para insertar la página. En vista previa en vivo o en modo lectura, selecciona **Editar build** para elegir un campeón. Cada sección tiene botones para añadir y editar variantes directamente en el bloque. Puedes configurar runas, hechizos, objetos y el orden de habilidades, además de añadir notas a cada variante.
+Selecciona **Insertar Widget → Página de build** para insertar la página. En vista previa en vivo o en modo lectura, selecciona **Editar build** para elegir un campeón. Cada sección tiene botones para añadir y editar variantes directamente en el bloque. Puedes configurar runas, hechizos, objetos y el orden de habilidades, además de añadir notas a cada variante.
 
 En **Editar build**, usa **Elegir aspecto** para seleccionar el splash art del campeón y ajusta su recorte con **Encuadre del splash art**. El aspecto se guarda con **Guardar build**.
 
@@ -89,6 +93,12 @@ Para quitar una variante, selecciónala, pulsa **Eliminar** en su sección y con
 ### Tier list de campeones
 
 En la barra izquierda, selecciona **Insertar Widget → Tier list de campeones**. Selecciona **Editar** para abrir el catálogo y los controles de cada tier. Puedes cambiar su nombre y color, añadir filas o eliminarlas. Los campeones de una fila eliminada vuelven al catálogo. Busca y arrastra retratos para clasificarlos, moverlos o reordenarlos. Selecciona **Guardar lista** para guardar los cambios y cerrar el catálogo.
+
+## Insertar imágenes en Excalidraw
+
+Con el plugin comunitario de Excalidraw activado, abre un dibujo y selecciona el icono de League of Legends en la barra lateral o ejecuta **Insertar imagen en Excalidraw** desde la paleta de comandos. Elige una categoría y busca la imagen por nombre. Los splash arts también permiten elegir el aspecto.
+
+El catálogo incluye iconos de campeones, habilidades, objetos, runas, ramas, fragmentos, hechizos de invocador, rangos y posiciones. Excalidraw guarda el enlace de Data Dragon (Riot Games) o CommunityDragon en el dibujo y carga la imagen desde internet, sin crear un adjunto en la bóveda. Puedes moverla o cambiar su tamaño en el lienzo.
 
 ## Manually installing the plugin
 

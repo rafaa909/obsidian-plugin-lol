@@ -1,4 +1,5 @@
 import { App, SuggestModal } from 'obsidian';
+import { cropRankImage } from './rank-image-preview';
 
 interface NamedSuggestion {
 	name: string;
@@ -29,7 +30,8 @@ export class NameSuggestModal<T extends NamedSuggestion> extends SuggestModal<T>
 		const src = this.getIcon?.(suggestion);
 		if (src) {
 			const row = element.createDiv({ cls: 'lol-asset-suggestion' });
-			row.createEl('img', { attr: { src, alt: '', loading: 'lazy' } });
+			const image = row.createEl('img', { attr: { src, alt: '', loading: 'lazy' } });
+			cropRankImage(image, src);
 			row.createSpan({ text: suggestion.name });
 			return;
 		}

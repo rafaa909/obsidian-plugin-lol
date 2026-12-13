@@ -1,5 +1,6 @@
 import { MarkdownView, Modal, Notice, Plugin, setIcon } from 'obsidian';
 import { newBuildWidgetBlock } from './build-widget';
+import { registerExcalidrawAssets } from './excalidraw-assets';
 import { LEAGUE_ICON_ID } from './league-menu';
 import { newRunePageBlock } from './rune-widget';
 import { newSkillWidgetBlock } from './skill-widget';
@@ -13,13 +14,15 @@ const widgets = [
 ];
 
 export function registerWidgetRibbon(plugin: Plugin): void {
+	const openExcalidrawPicker = registerExcalidrawAssets(plugin);
 	let picker: Modal | undefined;
 	plugin.register(() => picker?.close());
 	plugin.addRibbonIcon(LEAGUE_ICON_ID, 'Insertar Widget', () => {
+		picker?.close();
+		if (openExcalidrawPicker()) return;
 		const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
 		const file = view?.file;
 		const editor = file && view.getMode() === 'source' ? view.editor : undefined;
-		picker?.close();
 		const modal = new Modal(plugin.app).setTitle('Insertar widget');
 		picker = modal;
 		modal.onClose = () => {

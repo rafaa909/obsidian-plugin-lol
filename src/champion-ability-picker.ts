@@ -66,7 +66,7 @@ async function openAbilityPicker(
 	}
 }
 
-async function loadChampionAbilities(championId: string): Promise<ChampionAbility[]> {
+export async function loadChampionAbilities(championId: string): Promise<ChampionAbility[]> {
 	const cached = cachedAbilities.get(championId);
 	if (cached) {
 		return cached;

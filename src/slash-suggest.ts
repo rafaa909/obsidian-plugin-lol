@@ -18,9 +18,10 @@ import { openChampionAbilityPicker } from './champion-ability-picker';
 import { openChampionSplashPicker } from './champion-splash-picker';
 import { loadItems, type GameItem } from './item-picker';
 import { loadRuneStyles, RUNE_IMAGE_CDN } from './rune-data';
-import { newRunePageBlock } from './rune-widget';
+import { insertSplashBanner } from './splash-banner';
+import { positionIcons, rankIcons } from './rank-position-icons';
+import { cropRankImage } from './rank-image-preview';
 import { loadSummonerSpells, type SummonerSpell } from './summoner-picker';
-import { newBuildWidgetBlock } from './build-widget';
 
 interface SlashCommand {
 	id: string;
@@ -40,14 +41,15 @@ const SLASH_COMMANDS: SlashCommand[] = [
 	{ id: 'champion', label: '/champion', detail: 'Insertar icono cuadrado de campeón' },
 	{ id: 'full', label: '/full', detail: 'Insertar icono completo de campeón' },
 	{ id: 'splash', label: '/splash', detail: 'Insertar splash art de campeón y aspecto' },
+	{ id: 'banner', label: '/banner', detail: 'Insertar banner de campeón' },
 	{ id: 'emoji', label: '/emoji', detail: 'Insertar emoji de campeón' },
 	{ id: 'ability', label: '/ability', detail: 'Insertar habilidad de campeón' },
 	{ id: 'ability-emoji', label: '/ability-emoji', detail: 'Insertar habilidad como emoji' },
 	{ id: 'item', label: '/item', detail: 'Insertar icono de objeto' },
 	{ id: 'rune', label: '/rune', detail: 'Insertar icono de runa' },
 	{ id: 'spell', label: '/spell', detail: 'Insertar hechizo de invocador' },
-	{ id: 'runes', label: '/runes', detail: 'Crear página de runas' },
-	{ id: 'build', label: '/build', detail: 'Insertar página de build' },
+	{ id: 'elo', label: '/elo', detail: 'Insertar emblema de rango' },
+	{ id: 'position', label: '/position', detail: 'Insertar icono de posición' },
 ];
 
 export class LolSlashSuggest extends EditorSuggest<SlashAssetSuggestion> {
@@ -93,6 +95,9 @@ export class LolSlashSuggest extends EditorSuggest<SlashAssetSuggestion> {
 			).map(toCommandSuggestion);
 		}
 
+		if (commandMatch.id === 'elo' || commandMatch.id === 'position') {
+			return rankPositionSuggestions(commandMatch.id, search, false);
+		}
 		if (!search && commandMatch.id !== 'emoji') {
 			return [toCommandSuggestion(commandMatch)];
 		}
@@ -131,6 +136,7 @@ export class LolSlashSuggest extends EditorSuggest<SlashAssetSuggestion> {
 		if (suggestion.thumbnail) {
 			const image = element.createEl('img', { cls: 'lol-slash-thumbnail' });
 			image.src = suggestion.thumbnail;
+			cropRankImage(image, suggestion.thumbnail);
 			image.alt = '';
 		}
 		const text = element.createDiv({ cls: 'lol-slash-suggestion-text' });
@@ -157,13 +163,11 @@ export class LolSlashSuggest extends EditorSuggest<SlashAssetSuggestion> {
 	}
 }
 
-const widgetBlocks: Partial<Record<string, () => string>> = { build: newBuildWidgetBlock, runes: newRunePageBlock };
-
 function toCommandSuggestion(command: SlashCommand): SlashAssetSuggestion {
 	return {
 		label: command.label,
 		detail: command.detail,
-		insert: widgetBlocks[command.id]?.() ?? command.label,
+		insert: command.label,
 		open: getCommandOpener(command.id),
 	};
 }
@@ -178,6 +182,8 @@ function getCommandOpener(
 			return (app, editor) => void openChampionAbilityPicker(app, editor, true);
 		case 'splash':
 			return (app, editor) => void openChampionSplashPicker(app, editor);
+		case 'banner':
+			return (app, editor) => void insertSplashBanner(app, editor);
 		default:
 			return undefined;
 	}
@@ -260,6 +266,12 @@ function spellSuggestions(
 async function emojiSuggestions(search: string): Promise<SlashAssetSuggestion[]> {
 	const searchParts = search.trim().split(/\s+/);
 	const categoryToken = searchParts[0]?.toLocaleLowerCase();
+	if (categoryToken === 'elo' || categoryToken === 'rank' || categoryToken === 'rango') {
+		return rankPositionSuggestions('elo', searchParts.slice(1).join(' '), true);
+	}
+	if (['position', 'posición', 'posicion', 'role', 'rol'].includes(categoryToken ?? '')) {
+		return rankPositionSuggestions('position', searchParts.slice(1).join(' '), true);
+	}
 	const categories = [
 		'champion',
 		'campeon',
@@ -280,7 +292,10 @@ async function emojiSuggestions(search: string): Promise<SlashAssetSuggestion[]>
 		loadSummonerSpells(),
 	]);
 
-	const suggestions: SlashAssetSuggestion[] = [];
+	const suggestions: SlashAssetSuggestion[] = !category && normalized ? [
+		...rankPositionSuggestions('elo', normalized, true),
+		...rankPositionSuggestions('position', normalized, true),
+	] : [];
 	if (!category || ['champion', 'campeon'].includes(category)) {
 		suggestions.push(
 			...champions
@@ -337,6 +352,16 @@ async function emojiSuggestions(search: string): Promise<SlashAssetSuggestion[]>
 	}
 
 	return suggestions.slice(0, 20);
+}
+
+function rankPositionSuggestions(kind: 'elo' | 'position', query: string, emoji: boolean): SlashAssetSuggestion[] {
+	const icons = kind === 'elo' ? rankIcons : positionIcons;
+	const detail = kind === 'elo' ? 'Rango' : 'Posición';
+	const term = query.toLocaleLowerCase();
+	return icons.filter(({ name, id }) => name.toLocaleLowerCase().includes(term) || id.includes(term))
+		.map(({ name, url }) => emoji ? toEmojiSuggestion(name, detail, url) : {
+			label: name, detail, thumbnail: url, insert: `![${name}](${url})`,
+		});
 }
 
 function toEmojiSuggestion(

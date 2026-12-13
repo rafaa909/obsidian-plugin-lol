@@ -455,6 +455,21 @@ If your plugin does not need CSS, delete this file.
 	max-width: none;
 }
 
+.lol-rank-image {
+	object-fit: contain;
+}
+
+.lol-rank-image:not(.lol-inline-emoji) {
+	height: auto;
+	width: min(100%, 10rem);
+}
+
+.lol-inline-emoji.lol-rank-image {
+	height: 1.8em;
+	vertical-align: -0.4em;
+	width: 1.8em;
+}
+
 .lol-build-inline-editor:not(:empty) {
 	border-top: 1px solid var(--background-modifier-border);
 	padding: 0.75rem 1rem;
@@ -692,6 +707,13 @@ If your plugin does not need CSS, delete this file.
 	width: 2rem;
 }
 
+:is(.lol-slash-thumbnail, .lol-asset-suggestion img).lol-rank-image {
+	flex: none;
+	height: 2.25rem;
+	object-fit: contain;
+	width: 2.75rem;
+}
+
 .lol-build-skill-scroll {
 	overflow-x: auto;
 }
@@ -787,16 +809,6 @@ If your plugin does not need CSS, delete this file.
 }
 
 :is(.lol-tier-widget, .lol-build-widget, .lol-rune-widget, .lol-rune-page-output) {
-	overflow-anchor: none;
-}
-
-.lol-build-scroll-held > :is(.cm-sizer, .markdown-preview-sizer)::after {
-	content: "";
-	display: block;
-	height: var(--lol-build-scroll-space, 0px);
-}
-
-.lol-build-scroll-held {
 	overflow-anchor: none;
 }
 
@@ -911,6 +923,44 @@ If your plugin does not need CSS, delete this file.
 
 .lol-tier-champion[data-drop-side="after"]::after {
 	right: -0.22rem;
+}
+
+.lol-splash-banner-frame {
+	aspect-ratio: 4 / 1;
+	border-radius: 0.65rem;
+	overflow: hidden;
+	position: relative;
+}
+
+.lol-splash-banner-frame > img {
+	display: block;
+	height: 100%;
+	inset: 0;
+	margin: 0;
+	object-fit: cover;
+	object-position: var(--lol-banner-position, 50% 25%);
+	position: absolute;
+	transform: scale(var(--lol-banner-scale, 1));
+	transform-origin: var(--lol-banner-position, 50% 25%);
+	width: 100%;
+}
+
+.lol-splash-banner-controls {
+	margin-block-start: 0.45rem;
+}
+
+.lol-splash-banner-controls:empty {
+	display: none;
+}
+
+.lol-splash-banner-frame:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.lol-splash-banner-actions {
+	display: flex;
+	gap: 0.35rem;
 }
 
 .lol-widget-picker-grid {
