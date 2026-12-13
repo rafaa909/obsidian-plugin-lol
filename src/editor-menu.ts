@@ -1,9 +1,10 @@
 import type { App, Editor, Plugin } from 'obsidian';
+import { centerIconAction, getClickedIcon } from './center-icon';
 import { openChampionAbilityPicker } from './champion-ability-picker';
 import { openChampionPicker } from './champion-picker';
 import { openChampionSplashPicker } from './champion-splash-picker';
 import { openItemPicker } from './item-picker';
-import { addLeagueMenu } from './league-menu';
+import { addLeagueMenu, type LeagueMenuAction } from './league-menu';
 import { openRuneIconPicker } from './rune-icon-picker';
 import { NameSuggestModal } from './name-suggest-modal';
 import { positionIcons, rankIcons } from './rank-position-icons';
@@ -36,11 +37,19 @@ function openRankPositionPicker(app: App, editor: Editor, kind: 'elo' | 'positio
 }
 
 export function registerEditorMenu(plugin: Plugin): void {
+	let clickedOffset: number | undefined;
+	plugin.registerDomEvent(document, 'contextmenu', (event) => {
+		clickedOffset = getClickedIcon(event);
+		queueMicrotask(() => { clickedOffset = undefined; });
+	}, true);
 	plugin.registerEvent(plugin.app.workspace.on('editor-menu', (menu, editor) => {
-		addLeagueMenu(menu, plugin.app, actions.map(({ title, icon, open }) => ({
+		const center = centerIconAction(editor, clickedOffset);
+		const entries: LeagueMenuAction[] = actions.map(({ title, icon, open }) => ({
 			title,
 			icon,
 			run: () => void open(plugin.app, editor),
-		})));
+		}));
+		if (center) entries.unshift(center);
+		addLeagueMenu(menu, plugin.app, entries);
 	}));
 }

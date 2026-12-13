@@ -467,9 +467,14 @@ If your plugin does not need CSS, delete this file.
 	object-fit: contain;
 }
 
-.lol-rank-image:not(.lol-inline-emoji) {
+.lol-rank-image:not(.lol-inline-emoji, [width]) {
 	height: auto;
 	width: min(100%, 10rem);
+}
+
+img.lol-centered-icon {
+	display: block !important;
+	margin-inline: auto !important;
 }
 
 .lol-inline-emoji.lol-rank-image {
